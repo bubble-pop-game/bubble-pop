@@ -343,7 +343,7 @@
 
     <div class="game-layout">
       <section class="playfield" aria-label="Bubble Pop playfield">
-        <canvas id="game" width="448" height="600" aria-label="Aim and click to shoot bubbles"></canvas>
+        <canvas id="game" width="448" height="600" aria-label="Aim by clicking or tapping, then press Shoot to launch"></canvas>
         <div class="overlay" id="overlay">
           <div class="overlay-card">
             <h2 id="overlay-title">Choose your player name</h2>
@@ -399,6 +399,7 @@
 
         <div class="buttons">
           <button class="button primary" id="start" type="button">Start game</button>
+          <button class="button primary" id="shoot" type="button" disabled>Shoot</button>
           <button class="button" id="pause" type="button" disabled>Pause</button>
           <button class="button" id="restart" type="button">Restart</button>
           <button class="button" id="music-toggle" type="button" aria-pressed="false">Music: Off</button>
@@ -407,13 +408,13 @@
 
         <section class="panel controls" aria-label="Controls">
           <p>
-            Aim with your pointer, then click to shoot.<br>
+            Aim by clicking or tapping the playfield, then press <strong>Shoot</strong>.<br>
             <kbd>Space</kbd> Shoot<br>
             <kbd>P</kbd> Pause<br>
             <kbd>R</kbd> Restart
           </p>
         </section>
-        <p class="tip">Tap or click to aim and shoot. Aim through a gap to let the bubble travel farther. A new row drops from above after every shot.</p>
+        <p class="tip">Tap or click to aim, then press Shoot to fire. Aim through a gap to let the bubble travel farther. A new row drops from above after every shot.</p>
       </aside>
     </div>
   </main>
@@ -465,6 +466,7 @@
       const currentPreview = document.querySelector("#current-preview");
       const nextPreview = document.querySelector("#next-preview");
       const startButton = document.querySelector("#start");
+      const shootButton = document.querySelector("#shoot");
       const pauseButton = document.querySelector("#pause");
       const musicToggleButton = document.querySelector("#music-toggle");
       const musicStatus = document.querySelector("#music-status");
@@ -695,6 +697,7 @@
         startButton.textContent = "New game";
         pauseButton.disabled = false;
         pauseButton.textContent = "Pause";
+        updateShootButton();
         setPreview();
         updateStats();
         aimPreview = traceShot();
@@ -712,6 +715,7 @@
         aimPreview = null;
         pauseButton.disabled = true;
         pauseButton.textContent = "Pause";
+        updateShootButton();
         changeNameButton.disabled = false;
         updateStats();
         setOverlay(
@@ -726,6 +730,10 @@
         overlayCopy.textContent = copy;
         nameForm.hidden = true;
         overlay.hidden = false;
+      }
+
+      function updateShootButton() {
+        shootButton.disabled = !active || paused || Boolean(projectile || settlingBubble);
       }
 
       function showNamePrompt() {
@@ -947,6 +955,7 @@
         if (!active) return;
         setPreview();
         aimPreview = traceShot();
+        updateShootButton();
       }
 
       function updateSettlingBubble(delta) {
@@ -974,6 +983,7 @@
           vy: direction.y * speed,
           color: currentColor
         };
+        updateShootButton();
         aimPreview = null;
         currentColor = nextColor;
         nextColor = randomColor();
@@ -1300,7 +1310,6 @@
         aimX = point.x;
         aimY = point.y;
         if (active && !paused && !settlingBubble) aimPreview = traceShot();
-        launch();
       });
 
       nameForm.addEventListener("submit", event => {
@@ -1321,6 +1330,7 @@
       playerNameInput.addEventListener("input", () => playerNameInput.setCustomValidity(""));
 
       startButton.addEventListener("click", newGame);
+      shootButton.addEventListener("click", launch);
       document.querySelector("#restart").addEventListener("click", newGame);
       changeNameButton.addEventListener("click", showNamePrompt);
       refreshLeaderboardButton.addEventListener("click", loadLeaderboard);
@@ -1331,6 +1341,7 @@
         if (!active) return;
         paused = !paused;
         pauseButton.textContent = paused ? "Resume" : "Pause";
+        updateShootButton();
         if (paused) setOverlay("Paused", "Take a break, then resume when you’re ready.");
         else {
           overlay.hidden = true;

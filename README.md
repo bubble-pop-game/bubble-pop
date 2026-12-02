@@ -4,6 +4,8 @@ Bubble Pop is a static browser game with responsive touch controls for mobile an
 
 After every shot, a full row of bubbles drops in from the top. The game ends only when there is no room for another row or no legal place to land a shot. Use **Submit current score** to post your run to the leaderboard.
 
+Click or tap the playfield to aim without firing, then press **Shoot** to launch the bubble. You can also press **Space** to shoot.
+
 Toggle **Music: Off** to play the original synthesized loop. It uses the browser's Web Audio API and does not load an external music track.
 
 ## Set up the global leaderboard
