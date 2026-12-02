@@ -167,6 +167,7 @@
     .player-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
     .player-name { overflow: hidden; color: #f3f6ff; font-weight: 750; text-overflow: ellipsis; }
     .small-button {
+      min-height: 44px;
       border: 0;
       padding: 4px 0 4px 8px;
       color: #c0aaff;
@@ -294,7 +295,7 @@
       .stat-value { font-size: 1.05rem; }
       .controls { display: none; }
       .buttons { gap: 7px; }
-      .button { min-height: 40px; padding: 7px; font-size: .86rem; }
+      .button { min-height: 44px; padding: 7px; font-size: .86rem; }
     }
 
     @media (max-width: 450px) {
@@ -379,6 +380,7 @@
           </div>
           <p class="leaderboard-prize">Hadiah: peringkat #1 dapat Vano!</p>
           <ol class="leaderboard-list" id="leaderboard-list"></ol>
+          <button class="button" id="submit-score" type="button" disabled>Submit current score</button>
           <p class="leaderboard-status" id="leaderboard-status" role="status" aria-live="polite"></p>
           <button class="button" id="retry-score" type="button" hidden>Retry score upload</button>
         </section>
@@ -397,7 +399,7 @@
             <kbd>R</kbd> Restart
           </p>
         </section>
-        <p class="tip">Aim through a gap to let the bubble travel farther before it settles.</p>
+        <p class="tip">Tap or click to aim and shoot. Aim through a gap to let the bubble travel farther. A new row drops from above after every shot.</p>
       </aside>
     </div>
   </main>
@@ -440,6 +442,7 @@
       const leaderboardList = document.querySelector("#leaderboard-list");
       const leaderboardStatus = document.querySelector("#leaderboard-status");
       const refreshLeaderboardButton = document.querySelector("#refresh-leaderboard");
+      const submitScoreButton = document.querySelector("#submit-score");
       const retryScoreButton = document.querySelector("#retry-score");
       const scoreEl = document.querySelector("#score");
       const bestEl = document.querySelector("#best");
@@ -466,11 +469,8 @@
       let playerName = "";
       let active = false;
       let paused = false;
-      let finished = false;
       let animationFrame = 0;
       let lastTime = 0;
-      let rowTimer = 0;
-      let rowsUntilDrop = 6;
       let particles = [];
       let rings = [];
       let floatingTexts = [];
@@ -521,6 +521,7 @@
         bestEl.textContent = best.toLocaleString();
         poppedEl.textContent = popped.toLocaleString();
         shotsEl.textContent = shots.toLocaleString();
+        submitScoreButton.disabled = score <= 0 || scoreSubmittedForGame;
       }
 
       function burstAt(x, y, color, count = 6, addRing = false) {
@@ -584,14 +585,11 @@
         retryScoreButton.hidden = true;
         popped = 0;
         shots = 0;
-        rowTimer = 0;
-        rowsUntilDrop = 6;
         particles = [];
         rings = [];
         floatingTexts = [];
         active = true;
         paused = false;
-        finished = false;
         playerNameDisplay.textContent = playerName;
         changeNameButton.disabled = true;
         lastTime = 0;
@@ -605,6 +603,24 @@
         draw();
         cancelAnimationFrame(animationFrame);
         animationFrame = requestAnimationFrame(loop);
+      }
+
+      function endGame() {
+        if (!active) return;
+        active = false;
+        paused = false;
+        projectile = null;
+        settlingBubble = null;
+        aimPreview = null;
+        pauseButton.disabled = true;
+        pauseButton.textContent = "Pause";
+        changeNameButton.disabled = false;
+        updateStats();
+        setOverlay(
+          "Game over",
+          `No room remains for the next row or a legal shot. Your score is ${score.toLocaleString()}. Submit it below or start a new game.`
+        );
+        draw();
       }
 
       function setOverlay(title, copy) {
@@ -684,6 +700,12 @@
       }
 
       async function submitScore() {
+        if (score <= 0 || scoreSubmittedForGame) {
+          leaderboardStatus.textContent = scoreSubmittedForGame
+            ? "This run's score has already been submitted."
+            : "Score a few bubbles before submitting.";
+          return;
+        }
         const credentials = supabaseCredentials();
         if (!credentials) {
           leaderboardStatus.textContent = "Score not posted: connect Supabase in config.js first.";
@@ -694,6 +716,8 @@
         leaderboardStatus.textContent = "Posting your score…";
         retryScoreButton.hidden = true;
         try {
+          const submittedScore = score;
+          const submittedPlayer = playerName;
           const response = await fetch(leaderboardEndpoint(credentials, "select=id"), {
             method: "POST",
             headers: {
@@ -701,15 +725,17 @@
               "Content-Type": "application/json",
               Prefer: "return=minimal"
             },
-            body: JSON.stringify({ player_name: playerName, score })
+            body: JSON.stringify({ player_name: submittedPlayer, score: submittedScore })
           });
           if (!response.ok) {
             const details = (await response.text()).slice(0, 200);
             throw new Error(`Supabase returned HTTP ${response.status}${details ? `: ${details}` : "."}`);
           }
+          scoreSubmittedForGame = true;
+          updateStats();
           const refreshed = await loadLeaderboard();
           leaderboardStatus.textContent = refreshed
-            ? `Score ${score.toLocaleString()} submitted for ${playerName}.`
+            ? `Score ${submittedScore.toLocaleString()} submitted for ${submittedPlayer}.`
             : `Score submitted, but ${leaderboardStatus.textContent}`;
         } catch (error) {
           leaderboardStatus.textContent = `Couldn't submit score: ${error.message}`;
@@ -782,13 +808,13 @@
 
       function placeBubble(bestSlot, color) {
         if (!bestSlot) {
-          endGame(false);
+          endGame();
           return;
         }
 
         const { row, col } = bestSlot;
         if (grid[row][col]) {
-          endGame(false);
+          endGame();
           return;
         }
         grid[row][col] = color;
@@ -816,20 +842,11 @@
           popped += cluster.length;
           score += cluster.length * 10;
           removeFloatingBubbles();
-          rowsUntilDrop = 6;
-          rowTimer = 0;
         }
 
-        const empty = grid.every(line => line.every(cell => !cell));
-        if (empty) {
-          endGame(true);
-          return;
-        }
-        if (grid.some((line, r) => line.some((bubble, c) => bubble && centerOf(r, c).y >= DROP_LINE))) {
-          endGame(false);
-          return;
-        }
         updateStats();
+        addRow();
+        if (!active) return;
         setPreview();
         aimPreview = traceShot();
       }
@@ -848,28 +865,6 @@
         }
       }
 
-      function endGame(won) {
-        active = false;
-        finished = true;
-        projectile = null;
-        settlingBubble = null;
-        if (score > best) {
-          best = score;
-          saveBest();
-        }
-        updateStats();
-        pauseButton.disabled = true;
-        changeNameButton.disabled = false;
-        startButton.textContent = "Play again";
-        if (won) setOverlay("Board cleared!", `Fantastic popping! Final score: ${score.toLocaleString()}.`);
-        else setOverlay("Game over", `The bubbles reached the danger line. Final score: ${score.toLocaleString()}.`);
-        if (!scoreSubmittedForGame && score > 0) {
-          scoreSubmittedForGame = true;
-          submitScore();
-        }
-        draw();
-      }
-
       function launch() {
         if (!active || paused || projectile || settlingBubble) return;
         const direction = aimDirection();
@@ -885,11 +880,6 @@
         currentColor = nextColor;
         nextColor = randomColor();
         shots++;
-        rowsUntilDrop--;
-        if (rowsUntilDrop <= 0) {
-          rowsUntilDrop = 6;
-          rowTimer = 0.9;
-        }
         setPreview();
         updateStats();
       }
@@ -923,6 +913,21 @@
           }
         }
         return slot;
+      }
+
+      function hasAvailableLandingSlot() {
+        for (let col = 0; col < validCols(0); col++) {
+          if (!grid[0][col] && centerOf(0, col).y <= DROP_LINE) return true;
+        }
+        for (let row = 0; row < MAX_ROWS; row++) {
+          for (let col = 0; col < validCols(row); col++) {
+            if (!grid[row][col]) continue;
+            if (neighbors(row, col).some(([nearRow, nearCol]) =>
+              !grid[nearRow][nearCol] && centerOf(nearRow, nearCol).y <= DROP_LINE
+            )) return true;
+          }
+        }
+        return false;
       }
 
       function aimDirection() {
@@ -984,8 +989,9 @@
       }
 
       function addRow() {
+        if (!active) return;
         if (grid[MAX_ROWS - 1].some(Boolean)) {
-          endGame(false);
+          endGame();
           return;
         }
         grid.pop();
@@ -993,11 +999,7 @@
         const newRowIndex = 0;
         for (let col = 0; col < validCols(newRowIndex); col++) row[col] = randomColor();
         grid.unshift(row);
-        if (grid.some((line, r) => line.some((bubble, c) => bubble && centerOf(r, c).y >= DROP_LINE))) {
-          endGame(false);
-          return;
-        }
-        if (!projectile) aimPreview = traceShot();
+        if (!hasAvailableLandingSlot()) endGame();
       }
 
       function updateProjectile(delta) {
@@ -1037,7 +1039,7 @@
                 duration: 140
               };
             }
-            else endGame(false);
+            else endGame();
           }
         }
       }
@@ -1171,10 +1173,6 @@
         if (active && !paused) {
           updateProjectile(delta);
           updateSettlingBubble(delta);
-          if (rowTimer > 0) {
-            rowTimer -= delta / 1000;
-            if (rowTimer <= 0 && active) addRow();
-          }
         }
         draw();
         if (active || paused || particles.length || rings.length || floatingTexts.length) {
@@ -1228,6 +1226,7 @@
       document.querySelector("#restart").addEventListener("click", newGame);
       changeNameButton.addEventListener("click", showNamePrompt);
       refreshLeaderboardButton.addEventListener("click", loadLeaderboard);
+      submitScoreButton.addEventListener("click", submitScore);
       retryScoreButton.addEventListener("click", submitScore);
       pauseButton.addEventListener("click", () => {
         if (!active) return;
@@ -1251,7 +1250,7 @@
           pauseButton.click();
         } else if (key === "r") {
           newGame();
-        } else if (key === "enter" && (!active || finished)) {
+        } else if (key === "enter" && !active) {
           newGame();
         }
       });

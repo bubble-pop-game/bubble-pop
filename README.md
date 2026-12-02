@@ -2,6 +2,8 @@
 
 Bubble Pop is a static browser game. The global leaderboard uses Supabase; the game can still be played without it, but scores will not be shared.
 
+After every shot, a full row of bubbles drops in from the top. The game ends only when there is no room for another row or no legal place to land a shot. Use **Submit current score** to post your run to the leaderboard.
+
 ## Set up the global leaderboard
 
 1. Create a Supabase project.
