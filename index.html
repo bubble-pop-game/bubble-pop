@@ -97,6 +97,16 @@
       cursor: crosshair;
     }
 
+    .launch-control {
+      display: flex;
+      justify-content: center;
+      padding: 9px 12px 12px;
+      border-top: 1px solid #3c4b6a;
+      background: #0b1222;
+    }
+
+    .launch-control .button { width: min(100%, 260px); }
+
     .overlay {
       position: absolute;
       inset: 0;
@@ -344,6 +354,9 @@
     <div class="game-layout">
       <section class="playfield" aria-label="Bubble Pop playfield">
         <canvas id="game" width="448" height="600" aria-label="Aim by clicking or tapping, then press Shoot to launch"></canvas>
+        <div class="launch-control">
+          <button class="button primary" id="shoot" type="button" disabled>Shoot</button>
+        </div>
         <div class="overlay" id="overlay">
           <div class="overlay-card">
             <h2 id="overlay-title">Choose your player name</h2>
@@ -399,7 +412,6 @@
 
         <div class="buttons">
           <button class="button primary" id="start" type="button">Start game</button>
-          <button class="button primary" id="shoot" type="button" disabled>Shoot</button>
           <button class="button" id="pause" type="button" disabled>Pause</button>
           <button class="button" id="restart" type="button">Restart</button>
           <button class="button" id="music-toggle" type="button" aria-pressed="false">Music: Off</button>
