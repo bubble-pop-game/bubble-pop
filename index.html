@@ -1,0 +1,1259 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10172a">
+  <title>Bubble Pop - Color Shooter</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0a1020;
+      color: #f3f6ff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 22px;
+      background:
+        radial-gradient(ellipse at 50% 0%, #24335c 0, transparent 52%),
+        #0a1020;
+    }
+
+    button { font: inherit; }
+
+    .app {
+      width: min(100%, 790px);
+      padding: clamp(18px, 4vw, 32px);
+      border: 1px solid #34415f;
+      border-radius: 25px;
+      background: linear-gradient(145deg, #17223b, #10172a 70%);
+      box-shadow: 0 26px 90px #0008;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .eyebrow {
+      margin: 0 0 5px;
+      color: #a7b6d2;
+      font-size: .72rem;
+      font-weight: 800;
+      letter-spacing: .17em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.7rem, 5vw, 2.45rem);
+      letter-spacing: -.055em;
+    }
+
+    .brand-mark {
+      display: grid;
+      width: 48px;
+      aspect-ratio: 1;
+      place-items: center;
+      border: 1px solid #465477;
+      border-radius: 16px;
+      color: #c1a8ff;
+      background: #202c49;
+      font-size: 1.65rem;
+    }
+
+    .game-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 448px) minmax(180px, 1fr);
+      justify-content: center;
+      align-items: start;
+      gap: 18px;
+    }
+
+    .playfield {
+      position: relative;
+      overflow: hidden;
+      border: 1px solid #3c4b6a;
+      border-radius: 16px;
+      background: #0b1222;
+      box-shadow: inset 0 0 35px #030712a8;
+    }
+
+    #game {
+      display: block;
+      width: 100%;
+      height: auto;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: #08101dd9;
+      text-align: center;
+      backdrop-filter: blur(4px);
+    }
+
+    .overlay[hidden] { display: none; }
+
+    .overlay-card {
+      width: min(100%, 290px);
+      padding: 23px;
+      border: 1px solid #455779;
+      border-radius: 20px;
+      background: #17223a;
+      box-shadow: 0 18px 50px #0008;
+    }
+
+    .overlay h2 { margin: 0 0 8px; font-size: 1.5rem; }
+    .overlay p { margin: 0; color: #b6c2d8; line-height: 1.55; }
+    .name-form { display: grid; gap: 11px; margin-top: 17px; text-align: left; }
+    .name-form label { color: #dce5f6; font-size: .82rem; font-weight: 750; }
+    .name-form input {
+      width: 100%;
+      min-height: 43px;
+      margin-top: 6px;
+      padding: 9px 11px;
+      border: 1px solid #53688d;
+      border-radius: 10px;
+      color: #f3f6ff;
+      background: #0c1425;
+      font: inherit;
+    }
+    .name-form input:focus { outline: 2px solid #c0aaff; outline-offset: 2px; }
+    .name-form .notice { color: #aab8cf; font-size: .73rem; }
+    .name-form[hidden] { display: none; }
+
+    aside { display: grid; gap: 12px; }
+
+    .panel {
+      padding: 15px;
+      border: 1px solid #34415f;
+      border-radius: 15px;
+      background: #151f35;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 13px 10px;
+    }
+
+    .stat-label, .panel-title {
+      display: block;
+      margin: 0 0 5px;
+      color: #a4b2cc;
+      font-size: .68rem;
+      font-weight: 800;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .stat-value { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+    .player-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .player-name { overflow: hidden; color: #f3f6ff; font-weight: 750; text-overflow: ellipsis; }
+    .small-button {
+      border: 0;
+      padding: 4px 0 4px 8px;
+      color: #c0aaff;
+      background: transparent;
+      cursor: pointer;
+      font-size: .75rem;
+      white-space: nowrap;
+    }
+    .small-button:disabled { opacity: .45; cursor: not-allowed; }
+
+    .leaderboard-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .leaderboard-heading .panel-title { margin-bottom: 0; }
+    .leaderboard-list { display: grid; gap: 7px; margin: 12px 0 0; padding: 0; list-style: none; }
+    .leaderboard-list li {
+      display: grid;
+      grid-template-columns: 24px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 8px;
+      border-radius: 8px;
+      color: #e8efff;
+      background: #202d49;
+      font-size: .8rem;
+    }
+    .leaderboard-rank { color: #bda8ff; font-weight: 850; }
+    .leaderboard-player { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .leaderboard-score { color: #9af0c5; font-variant-numeric: tabular-nums; font-weight: 750; }
+    .leaderboard-status { min-height: 1.3em; margin: 9px 0 0; color: #aab8cf; font-size: .72rem; line-height: 1.4; }
+
+    .preview-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      min-height: 65px;
+    }
+
+    .preview {
+      display: grid;
+      justify-items: center;
+      gap: 4px;
+      color: #a4b2cc;
+      font-size: .68rem;
+      font-weight: 800;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+
+    .preview-orb {
+      display: grid;
+      width: 39px;
+      aspect-ratio: 1;
+      place-items: center;
+      border-radius: 50%;
+      background: radial-gradient(circle at 32% 26%, #ffffff 0 4%, var(--orb) 25% 63%, #0007 100%);
+      box-shadow: inset -4px -5px 7px #0005, 0 5px 12px #0005;
+    }
+
+    .preview-orb.small { width: 30px; }
+
+    .buttons { display: grid; gap: 9px; }
+
+    .button {
+      min-height: 44px;
+      padding: 9px 12px;
+      border: 1px solid #455779;
+      border-radius: 11px;
+      color: #f3f6ff;
+      background: #202d49;
+      cursor: pointer;
+      transition: background .15s, transform .15s, border-color .15s;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .button:hover { border-color: #b9a2ff; background: #29395b; }
+    .button:active { transform: translateY(1px) scale(.99); }
+    .button.primary { border-color: #c0aaff; color: #1b1530; background: #c0aaff; font-weight: 850; }
+    .button.primary:hover { background: #d3c4ff; }
+    .button:disabled { opacity: .48; cursor: not-allowed; }
+    button:focus-visible { outline: 3px solid #c0aaff; outline-offset: 3px; }
+
+    .controls {
+      color: #aab8cf;
+      font-size: .79rem;
+      line-height: 1.65;
+    }
+
+    .controls p { margin: 0; }
+
+    kbd {
+      display: inline-block;
+      min-width: 22px;
+      padding: 1px 5px;
+      border: 1px solid #455779;
+      border-radius: 5px;
+      color: #eef2ff;
+      background: #202d49;
+      font-family: inherit;
+      font-size: .7rem;
+      text-align: center;
+    }
+
+    .tip {
+      margin: 0;
+      color: #9cabc5;
+      font-size: .78rem;
+      line-height: 1.55;
+    }
+
+    @media (max-width: 650px) {
+      body { padding: 12px; }
+      .app { padding: 17px; border-radius: 20px; }
+      .game-layout { grid-template-columns: minmax(0, 1fr) 150px; gap: 10px; }
+      aside { gap: 9px; }
+      .panel { padding: 11px; }
+      .stat-value { font-size: 1.05rem; }
+      .controls { display: none; }
+      .buttons { gap: 7px; }
+      .button { min-height: 40px; padding: 7px; font-size: .86rem; }
+    }
+
+    @media (max-width: 450px) {
+      .game-layout { grid-template-columns: minmax(0, 1fr); }
+      aside { grid-template-columns: 1fr 1fr; align-items: stretch; }
+      .player-panel, .stats-panel, .preview-panel, .leaderboard-panel, .buttons, .tip { grid-column: 1 / -1; }
+      .stats { grid-template-columns: repeat(4, 1fr); gap: 7px; }
+      .stat-label { font-size: .57rem; letter-spacing: .06em; }
+      .stat-value { font-size: .95rem; }
+      .preview-row { min-height: 52px; }
+      .preview { grid-template-columns: auto auto; align-items: center; }
+      .preview-orb { width: 31px; }
+      .preview-orb.small { width: 25px; }
+      .buttons { grid-template-columns: 1fr 1fr; }
+      .button.primary { grid-column: 1 / -1; }
+      .tip { display: block; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <div>
+        <p class="eyebrow">Aim, match, pop</p>
+        <h1>Bubble Pop</h1>
+      </div>
+      <div class="brand-mark" aria-hidden="true">●</div>
+    </header>
+
+    <div class="game-layout">
+      <section class="playfield" aria-label="Bubble Pop playfield">
+        <canvas id="game" width="448" height="600" aria-label="Aim and click to shoot bubbles"></canvas>
+        <div class="overlay" id="overlay">
+          <div class="overlay-card">
+            <h2 id="overlay-title">Choose your player name</h2>
+            <p id="overlay-copy">Your name and score will be visible on the public leaderboard.</p>
+            <form class="name-form" id="name-form">
+              <label for="player-name-input">Player name (up to 16 characters)
+                <input id="player-name-input" name="player-name" maxlength="16" autocomplete="nickname" required>
+              </label>
+              <p class="notice">Use a nickname; don’t enter personal or sensitive information.</p>
+              <button class="button primary" type="submit">Continue</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <aside>
+        <section class="panel player-panel" aria-label="Player">
+          <h2 class="panel-title">Player</h2>
+          <div class="player-line">
+            <span class="player-name" id="player-name-display">Choose a name</span>
+            <button class="small-button" id="change-name" type="button">Change</button>
+          </div>
+        </section>
+
+        <section class="panel stats-panel" aria-label="Game statistics">
+          <div class="stats">
+            <div><span class="stat-label">Score</span><span class="stat-value" id="score">0</span></div>
+            <div><span class="stat-label">Best</span><span class="stat-value" id="best">0</span></div>
+            <div><span class="stat-label">Popped</span><span class="stat-value" id="popped">0</span></div>
+            <div><span class="stat-label">Shots</span><span class="stat-value" id="shots">0</span></div>
+          </div>
+        </section>
+
+        <section class="panel preview-panel" aria-label="Bubble queue">
+          <h2 class="panel-title">Bubble queue</h2>
+          <div class="preview-row">
+            <div class="preview"><span class="preview-orb" id="current-preview"></span><span>Now</span></div>
+            <div class="preview"><span class="preview-orb small" id="next-preview"></span><span>Next</span></div>
+          </div>
+        </section>
+
+        <section class="panel leaderboard-panel" aria-label="Global leaderboard">
+          <div class="leaderboard-heading">
+            <h2 class="panel-title">Global leaderboard</h2>
+            <button class="small-button" id="refresh-leaderboard" type="button">Refresh</button>
+          </div>
+          <ol class="leaderboard-list" id="leaderboard-list"></ol>
+          <p class="leaderboard-status" id="leaderboard-status" role="status" aria-live="polite"></p>
+          <button class="button" id="retry-score" type="button" hidden>Retry score upload</button>
+        </section>
+
+        <div class="buttons">
+          <button class="button primary" id="start" type="button">Start game</button>
+          <button class="button" id="pause" type="button" disabled>Pause</button>
+          <button class="button" id="restart" type="button">Restart</button>
+        </div>
+
+        <section class="panel controls" aria-label="Controls">
+          <p>
+            Aim with your pointer, then click to shoot.<br>
+            <kbd>Space</kbd> Shoot<br>
+            <kbd>P</kbd> Pause<br>
+            <kbd>R</kbd> Restart
+          </p>
+        </section>
+        <p class="tip">Aim through a gap to let the bubble travel farther before it settles.</p>
+      </aside>
+    </div>
+  </main>
+
+  <script src="./config.js"></script>
+  <script>
+    (() => {
+      "use strict";
+
+      const WIDTH = 448;
+      const HEIGHT = 600;
+      const RADIUS = 17;
+      const DIAMETER = RADIUS * 2;
+      const COLLISION_DIAMETER = DIAMETER - 4;
+      const ROW_STEP = DIAMETER * Math.sqrt(3) / 2;
+      const LEFT = 18;
+      const COLS = 12;
+      const MAX_ROWS = 15;
+      const SHOOTER_X = WIDTH / 2;
+      const SHOOTER_Y = 548;
+      const DROP_LINE = 470;
+      const COLORS = ["#ff6685", "#ffbd59", "#51d5e8", "#a886ff", "#72df9b"];
+      const PALETTE = {
+        "#ff6685": ["#ffd1db", "#ff6685", "#a92e58"],
+        "#ffbd59": ["#fff0c8", "#ffbd59", "#a35b22"],
+        "#51d5e8": ["#d0fbff", "#51d5e8", "#18748d"],
+        "#a886ff": ["#e6dcff", "#a886ff", "#59409e"],
+        "#72df9b": ["#d8ffe5", "#72df9b", "#287a51"]
+      };
+
+      const canvas = document.querySelector("#game");
+      const ctx = canvas.getContext("2d");
+      const overlay = document.querySelector("#overlay");
+      const overlayTitle = document.querySelector("#overlay-title");
+      const overlayCopy = document.querySelector("#overlay-copy");
+      const nameForm = document.querySelector("#name-form");
+      const playerNameInput = document.querySelector("#player-name-input");
+      const playerNameDisplay = document.querySelector("#player-name-display");
+      const changeNameButton = document.querySelector("#change-name");
+      const leaderboardList = document.querySelector("#leaderboard-list");
+      const leaderboardStatus = document.querySelector("#leaderboard-status");
+      const refreshLeaderboardButton = document.querySelector("#refresh-leaderboard");
+      const retryScoreButton = document.querySelector("#retry-score");
+      const scoreEl = document.querySelector("#score");
+      const bestEl = document.querySelector("#best");
+      const poppedEl = document.querySelector("#popped");
+      const shotsEl = document.querySelector("#shots");
+      const currentPreview = document.querySelector("#current-preview");
+      const nextPreview = document.querySelector("#next-preview");
+      const startButton = document.querySelector("#start");
+      const pauseButton = document.querySelector("#pause");
+      const SCORE_TABLE = "bubble_scores";
+
+      let grid;
+      let projectile;
+      let settlingBubble = null;
+      let aimPreview = null;
+      let currentColor;
+      let nextColor;
+      let aimX = SHOOTER_X;
+      let aimY = 100;
+      let score = 0;
+      let popped = 0;
+      let shots = 0;
+      let best = loadBest();
+      let playerName = "";
+      let active = false;
+      let paused = false;
+      let finished = false;
+      let animationFrame = 0;
+      let lastTime = 0;
+      let rowTimer = 0;
+      let rowsUntilDrop = 6;
+      let particles = [];
+      let rings = [];
+      let floatingTexts = [];
+      let scoreSubmittedForGame = false;
+
+      function loadBest() {
+        try {
+          return Number(localStorage.getItem("bubblePopBest")) || 0;
+        } catch {
+          return 0;
+        }
+      }
+
+      function saveBest() {
+        try {
+          localStorage.setItem("bubblePopBest", String(best));
+        } catch {
+          // Browser storage can be unavailable for local files.
+        }
+      }
+
+      function randomColor() {
+        return COLORS[Math.floor(Math.random() * COLORS.length)];
+      }
+
+      function validCols(row) {
+        return row % 2 === 0 ? COLS : COLS - 1;
+      }
+
+      function centerOf(row, col) {
+        return {
+          x: LEFT + RADIUS + col * DIAMETER + (row % 2) * RADIUS,
+          y: RADIUS + row * ROW_STEP
+        };
+      }
+
+      function setPreview() {
+        currentPreview.style.setProperty("--orb", currentColor);
+        nextPreview.style.setProperty("--orb", nextColor);
+      }
+
+      function updateStats() {
+        if (score > best) {
+          best = score;
+          saveBest();
+        }
+        scoreEl.textContent = score.toLocaleString();
+        bestEl.textContent = best.toLocaleString();
+        poppedEl.textContent = popped.toLocaleString();
+        shotsEl.textContent = shots.toLocaleString();
+      }
+
+      function burstAt(x, y, color, count = 6, addRing = false) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 55 + Math.random() * 155;
+          const life = 0.35 + Math.random() * 0.4;
+          particles.push({
+            x, y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            color,
+            size: 2 + Math.random() * 3,
+            life,
+            maxLife: life
+          });
+        }
+        if (addRing) rings.push({ x, y, color, radius: 5, life: 0.42, maxLife: 0.42 });
+      }
+
+      function updateEffects(delta) {
+        const seconds = delta / 1000;
+        particles = particles.filter(particle => {
+          particle.life -= seconds;
+          particle.x += particle.vx * seconds;
+          particle.y += particle.vy * seconds;
+          particle.vy += 220 * seconds;
+          particle.vx *= Math.pow(0.985, seconds * 60);
+          return particle.life > 0;
+        });
+        rings = rings.filter(ring => {
+          ring.life -= seconds;
+          ring.radius += 115 * seconds;
+          return ring.life > 0;
+        });
+        floatingTexts = floatingTexts.filter(item => {
+          item.life -= seconds;
+          item.y -= 32 * seconds;
+          return item.life > 0;
+        });
+      }
+
+      function newGame() {
+        if (!playerName) {
+          showNamePrompt();
+          return;
+        }
+        grid = Array.from({ length: MAX_ROWS }, () => Array(COLS).fill(null));
+        for (let row = 0; row < 7; row++) {
+          for (let col = 0; col < validCols(row); col++) {
+            grid[row][col] = randomColor();
+          }
+        }
+        currentColor = randomColor();
+        nextColor = randomColor();
+        projectile = null;
+        settlingBubble = null;
+        aimPreview = null;
+        score = 0;
+        scoreSubmittedForGame = false;
+        retryScoreButton.hidden = true;
+        popped = 0;
+        shots = 0;
+        rowTimer = 0;
+        rowsUntilDrop = 6;
+        particles = [];
+        rings = [];
+        floatingTexts = [];
+        active = true;
+        paused = false;
+        finished = false;
+        playerNameDisplay.textContent = playerName;
+        changeNameButton.disabled = true;
+        lastTime = 0;
+        overlay.hidden = true;
+        startButton.textContent = "New game";
+        pauseButton.disabled = false;
+        pauseButton.textContent = "Pause";
+        setPreview();
+        updateStats();
+        aimPreview = traceShot();
+        draw();
+        cancelAnimationFrame(animationFrame);
+        animationFrame = requestAnimationFrame(loop);
+      }
+
+      function setOverlay(title, copy) {
+        overlayTitle.textContent = title;
+        overlayCopy.textContent = copy;
+        nameForm.hidden = true;
+        overlay.hidden = false;
+      }
+
+      function showNamePrompt() {
+        if (active) return;
+        playerNameInput.value = playerName;
+        overlayTitle.textContent = "Choose your player name";
+        overlayCopy.textContent = "Your name and score will be visible on the public leaderboard.";
+        nameForm.hidden = false;
+        overlay.hidden = false;
+        playerNameInput.focus();
+      }
+
+      function supabaseCredentials() {
+        const config = window.BUBBLE_POP_CONFIG || {};
+        const url = typeof config.supabaseUrl === "string" ? config.supabaseUrl.trim().replace(/\/+$/, "") : "";
+        const anonKey = typeof config.supabaseAnonKey === "string" ? config.supabaseAnonKey.trim() : "";
+        return url && anonKey ? { url, anonKey } : null;
+      }
+
+      function leaderboardHeaders(credentials) {
+        const headers = { apikey: credentials.anonKey };
+        if (credentials.anonKey.split(".").length === 3) {
+          headers.Authorization = `Bearer ${credentials.anonKey}`;
+        }
+        return headers;
+      }
+
+      function leaderboardEndpoint(credentials, query) {
+        return `${credentials.url}/rest/v1/${SCORE_TABLE}?${query}`;
+      }
+
+      async function loadLeaderboard() {
+        const credentials = supabaseCredentials();
+        leaderboardList.replaceChildren();
+        if (!credentials) {
+          leaderboardStatus.textContent = "Connect Supabase by setting its URL and public anon key in config.js.";
+          return false;
+        }
+
+        leaderboardStatus.textContent = "Loading scores…";
+        try {
+          const response = await fetch(leaderboardEndpoint(
+            credentials,
+            "select=player_name,score&order=score.desc,created_at.asc&limit=10"
+          ), { headers: leaderboardHeaders(credentials) });
+          if (!response.ok) throw new Error(`Supabase returned HTTP ${response.status}.`);
+          const rows = await response.json();
+          if (!Array.isArray(rows)) throw new Error("Supabase returned an unexpected leaderboard response.");
+
+          rows.forEach((row, index) => {
+            const item = document.createElement("li");
+            const rank = document.createElement("span");
+            const name = document.createElement("span");
+            const value = document.createElement("span");
+            rank.className = "leaderboard-rank";
+            rank.textContent = `${index + 1}.`;
+            name.className = "leaderboard-player";
+            name.textContent = String(row.player_name);
+            value.className = "leaderboard-score";
+            value.textContent = Number(row.score).toLocaleString();
+            item.append(rank, name, value);
+            leaderboardList.append(item);
+          });
+          leaderboardStatus.textContent = rows.length ? "Top 10 scores" : "No scores yet—be the first!";
+          return true;
+        } catch (error) {
+          leaderboardStatus.textContent = `Couldn't load leaderboard: ${error.message}`;
+          return false;
+        }
+      }
+
+      async function submitScore() {
+        const credentials = supabaseCredentials();
+        if (!credentials) {
+          leaderboardStatus.textContent = "Score not posted: connect Supabase in config.js first.";
+          retryScoreButton.hidden = true;
+          return;
+        }
+
+        leaderboardStatus.textContent = "Posting your score…";
+        retryScoreButton.hidden = true;
+        try {
+          const response = await fetch(leaderboardEndpoint(credentials, "select=id"), {
+            method: "POST",
+            headers: {
+              ...leaderboardHeaders(credentials),
+              "Content-Type": "application/json",
+              Prefer: "return=minimal"
+            },
+            body: JSON.stringify({ player_name: playerName, score })
+          });
+          if (!response.ok) {
+            const details = (await response.text()).slice(0, 200);
+            throw new Error(`Supabase returned HTTP ${response.status}${details ? `: ${details}` : "."}`);
+          }
+          const refreshed = await loadLeaderboard();
+          leaderboardStatus.textContent = refreshed
+            ? `Score ${score.toLocaleString()} submitted for ${playerName}.`
+            : `Score submitted, but ${leaderboardStatus.textContent}`;
+        } catch (error) {
+          leaderboardStatus.textContent = `Couldn't submit score: ${error.message}`;
+          retryScoreButton.hidden = false;
+        }
+      }
+
+      function neighbors(row, col) {
+        const sameRow = [[row, col - 1], [row, col + 1]];
+        const upperLower = row % 2 === 0
+          ? [[row - 1, col - 1], [row - 1, col], [row + 1, col - 1], [row + 1, col]]
+          : [[row - 1, col], [row - 1, col + 1], [row + 1, col], [row + 1, col + 1]];
+        return sameRow.concat(upperLower).filter(([r, c]) =>
+          r >= 0 && r < MAX_ROWS && c >= 0 && c < validCols(r)
+        );
+      }
+
+      function clusterFrom(row, col, color) {
+        const queue = [[row, col]];
+        const seen = new Set([`${row},${col}`]);
+        const cluster = [];
+        while (queue.length) {
+          const [r, c] = queue.shift();
+          if (grid[r][c] !== color) continue;
+          cluster.push([r, c]);
+          for (const [nr, nc] of neighbors(r, c)) {
+            const key = `${nr},${nc}`;
+            if (!seen.has(key) && grid[nr][nc] === color) {
+              seen.add(key);
+              queue.push([nr, nc]);
+            }
+          }
+        }
+        return cluster;
+      }
+
+      function removeFloatingBubbles() {
+        const attached = new Set();
+        const queue = [];
+        for (let col = 0; col < validCols(0); col++) {
+          if (grid[0][col]) {
+            queue.push([0, col]);
+            attached.add(`0,${col}`);
+          }
+        }
+        while (queue.length) {
+          const [row, col] = queue.shift();
+          for (const [nr, nc] of neighbors(row, col)) {
+            const key = `${nr},${nc}`;
+            if (grid[nr][nc] && !attached.has(key)) {
+              attached.add(key);
+              queue.push([nr, nc]);
+            }
+          }
+        }
+        let fell = 0;
+        for (let row = 0; row < MAX_ROWS; row++) {
+          for (let col = 0; col < validCols(row); col++) {
+            if (grid[row][col] && !attached.has(`${row},${col}`)) {
+              const center = centerOf(row, col);
+              burstAt(center.x, center.y, grid[row][col], 3);
+              grid[row][col] = null;
+              fell++;
+            }
+          }
+        }
+        if (fell) score += fell * 20;
+        return fell;
+      }
+
+      function placeBubble(bestSlot, color) {
+        if (!bestSlot) {
+          endGame(false);
+          return;
+        }
+
+        const { row, col } = bestSlot;
+        if (grid[row][col]) {
+          endGame(false);
+          return;
+        }
+        grid[row][col] = color;
+        const cluster = clusterFrom(row, col, color);
+        if (cluster.length >= 3) {
+          let centerX = 0;
+          let centerY = 0;
+          for (const [r, c] of cluster) {
+            const center = centerOf(r, c);
+            centerX += center.x;
+            centerY += center.y;
+            burstAt(center.x, center.y, color, 6);
+          }
+          centerX /= cluster.length;
+          centerY /= cluster.length;
+          rings.push({ x: centerX, y: centerY, color, radius: 8, life: 0.48, maxLife: 0.48 });
+          floatingTexts.push({
+            x: centerX,
+            y: centerY,
+            text: `+${cluster.length * 10}`,
+            life: 0.9,
+            maxLife: 0.9
+          });
+          for (const [r, c] of cluster) grid[r][c] = null;
+          popped += cluster.length;
+          score += cluster.length * 10;
+          removeFloatingBubbles();
+          rowsUntilDrop = 6;
+          rowTimer = 0;
+        }
+
+        const empty = grid.every(line => line.every(cell => !cell));
+        if (empty) {
+          endGame(true);
+          return;
+        }
+        if (grid.some((line, r) => line.some((bubble, c) => bubble && centerOf(r, c).y >= DROP_LINE))) {
+          endGame(false);
+          return;
+        }
+        updateStats();
+        setPreview();
+        aimPreview = traceShot();
+      }
+
+      function updateSettlingBubble(delta) {
+        if (!settlingBubble) return;
+        settlingBubble.elapsed += delta;
+        const progress = Math.min(1, settlingBubble.elapsed / settlingBubble.duration);
+        const eased = progress * progress * (3 - 2 * progress);
+        settlingBubble.x = settlingBubble.fromX + (settlingBubble.slot.x - settlingBubble.fromX) * eased;
+        settlingBubble.y = settlingBubble.fromY + (settlingBubble.slot.y - settlingBubble.fromY) * eased;
+        if (progress === 1) {
+          const { slot, color } = settlingBubble;
+          settlingBubble = null;
+          placeBubble(slot, color);
+        }
+      }
+
+      function endGame(won) {
+        active = false;
+        finished = true;
+        projectile = null;
+        settlingBubble = null;
+        if (score > best) {
+          best = score;
+          saveBest();
+        }
+        updateStats();
+        pauseButton.disabled = true;
+        changeNameButton.disabled = false;
+        startButton.textContent = "Play again";
+        if (won) setOverlay("Board cleared!", `Fantastic popping! Final score: ${score.toLocaleString()}.`);
+        else setOverlay("Game over", `The bubbles reached the danger line. Final score: ${score.toLocaleString()}.`);
+        if (!scoreSubmittedForGame && score > 0) {
+          scoreSubmittedForGame = true;
+          submitScore();
+        }
+        draw();
+      }
+
+      function launch() {
+        if (!active || paused || projectile || settlingBubble) return;
+        const direction = aimDirection();
+        const speed = 520;
+        projectile = {
+          x: SHOOTER_X,
+          y: SHOOTER_Y,
+          vx: direction.x * speed,
+          vy: direction.y * speed,
+          color: currentColor
+        };
+        aimPreview = null;
+        currentColor = nextColor;
+        nextColor = randomColor();
+        shots++;
+        rowsUntilDrop--;
+        if (rowsUntilDrop <= 0) {
+          rowsUntilDrop = 6;
+          rowTimer = 0.9;
+        }
+        setPreview();
+        updateStats();
+      }
+
+      function findLandingSlot(x, y) {
+        const candidates = new Map();
+        const addCandidate = (row, col) => {
+          if (row < 0 || row >= MAX_ROWS || col < 0 || col >= validCols(row) || grid[row][col]) return;
+          const center = centerOf(row, col);
+          if (center.y <= DROP_LINE) candidates.set(`${row},${col}`, { row, col, ...center });
+        };
+
+        if (y <= RADIUS * 2) {
+          for (let col = 0; col < validCols(0); col++) addCandidate(0, col);
+        } else {
+          for (let row = 0; row < MAX_ROWS; row++) {
+            for (let col = 0; col < validCols(row); col++) {
+              if (!grid[row][col]) continue;
+              for (const [nearRow, nearCol] of neighbors(row, col)) addCandidate(nearRow, nearCol);
+            }
+          }
+        }
+
+        let slot = null;
+        let shortest = Infinity;
+        for (const candidate of candidates.values()) {
+          const distance = (candidate.x - x) ** 2 + (candidate.y - y) ** 2;
+          if (distance < shortest) {
+            shortest = distance;
+            slot = candidate;
+          }
+        }
+        return slot;
+      }
+
+      function aimDirection() {
+        const dx = aimX - SHOOTER_X;
+        const dy = Math.min(aimY, SHOOTER_Y - 24) - SHOOTER_Y;
+        const length = Math.hypot(dx, dy) || 1;
+        return { x: dx / length, y: dy / length };
+      }
+
+      function hitsBubble(x, y) {
+        const approximateRow = (y - RADIUS) / ROW_STEP;
+        const firstRow = Math.max(0, Math.floor(approximateRow) - 2);
+        const lastRow = Math.min(MAX_ROWS - 1, Math.ceil(approximateRow) + 2);
+        for (let row = firstRow; row <= lastRow; row++) {
+          const rowOffset = LEFT + RADIUS + (row % 2) * RADIUS;
+          const approximateCol = Math.round((x - rowOffset) / DIAMETER);
+          const firstCol = Math.max(0, approximateCol - 2);
+          const lastCol = Math.min(validCols(row) - 1, approximateCol + 2);
+          for (let col = firstCol; col <= lastCol; col++) {
+            if (!grid[row][col]) continue;
+            const center = centerOf(row, col);
+            if ((center.x - x) ** 2 + (center.y - y) ** 2 <= COLLISION_DIAMETER ** 2) return true;
+          }
+        }
+        return false;
+      }
+
+      function traceShot() {
+        const direction = aimDirection();
+        const points = [{ x: SHOOTER_X, y: SHOOTER_Y }];
+        let x = SHOOTER_X;
+        let y = SHOOTER_Y;
+        const step = 4;
+
+        for (let i = 0; i < 3000; i++) {
+          x += direction.x * step;
+          y += direction.y * step;
+          let bounced = false;
+          if (x < RADIUS) {
+            x = RADIUS;
+            direction.x = Math.abs(direction.x);
+            bounced = true;
+          } else if (x > WIDTH - RADIUS) {
+            x = WIDTH - RADIUS;
+            direction.x = -Math.abs(direction.x);
+            bounced = true;
+          }
+          if (bounced || i % 8 === 0) points.push({ x, y });
+
+          const hit = y <= RADIUS || hitsBubble(x, y);
+          if (hit) {
+            points.push({ x, y });
+            return { points, slot: findLandingSlot(x, y) };
+          }
+        }
+
+        points.push({ x, y });
+        return { points, slot: null };
+      }
+
+      function addRow() {
+        if (grid[MAX_ROWS - 1].some(Boolean)) {
+          endGame(false);
+          return;
+        }
+        grid.pop();
+        const row = Array(COLS).fill(null);
+        const newRowIndex = 0;
+        for (let col = 0; col < validCols(newRowIndex); col++) row[col] = randomColor();
+        grid.unshift(row);
+        if (grid.some((line, r) => line.some((bubble, c) => bubble && centerOf(r, c).y >= DROP_LINE))) {
+          endGame(false);
+          return;
+        }
+        if (!projectile) aimPreview = traceShot();
+      }
+
+      function updateProjectile(delta) {
+        if (!projectile) return;
+        const steps = Math.max(1, Math.ceil(delta / 8));
+        const stepTime = delta / steps / 1000;
+        for (let step = 0; step < steps && projectile; step++) {
+          projectile.x += projectile.vx * stepTime;
+          projectile.y += projectile.vy * stepTime;
+
+          if (projectile.x < RADIUS) {
+            projectile.x = RADIUS;
+            projectile.vx = Math.abs(projectile.vx);
+          } else if (projectile.x > WIDTH - RADIUS) {
+            projectile.x = WIDTH - RADIUS;
+            projectile.vx = -Math.abs(projectile.vx);
+          }
+
+          let hit = projectile.y <= RADIUS;
+          if (!hit) hit = hitsBubble(projectile.x, projectile.y);
+
+          if (hit) {
+            const landing = findLandingSlot(projectile.x, projectile.y);
+            const color = projectile.color;
+            const hitX = projectile.x;
+            const hitY = projectile.y;
+            projectile = null;
+            if (landing) {
+              settlingBubble = {
+                fromX: hitX,
+                fromY: hitY,
+                x: hitX,
+                y: hitY,
+                slot: landing,
+                color,
+                elapsed: 0,
+                duration: 140
+              };
+            }
+            else endGame(false);
+          }
+        }
+      }
+
+      function drawBubble(x, y, color, radius = RADIUS, alpha = 1) {
+        const shades = PALETTE[color] || ["#ffffff", color, "#222"];
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        const gradient = ctx.createRadialGradient(
+          x - radius * 0.35, y - radius * 0.42, radius * 0.08,
+          x, y, radius
+        );
+        gradient.addColorStop(0, shades[0]);
+        gradient.addColorStop(.42, shades[1]);
+        gradient.addColorStop(1, shades[2]);
+        ctx.fillStyle = gradient;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#ffffff65";
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function drawAim() {
+        if (!active || paused || projectile || settlingBubble || !aimPreview) return;
+        ctx.save();
+        ctx.strokeStyle = "#eef3ffb8";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 7]);
+        ctx.beginPath();
+        aimPreview.points.forEach((point, index) => {
+          if (index === 0) ctx.moveTo(point.x, point.y);
+          else ctx.lineTo(point.x, point.y);
+        });
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const slot = aimPreview.slot;
+        const endpoint = slot || aimPreview.points[aimPreview.points.length - 1];
+        const markerColor = slot ? "#70f0ad" : "#ff718e";
+        if (slot) drawBubble(slot.x, slot.y, currentColor, RADIUS, 0.32);
+        ctx.strokeStyle = markerColor;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(endpoint.x, endpoint.y, RADIUS + 5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function draw() {
+        ctx.clearRect(0, 0, WIDTH, HEIGHT);
+        const background = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+        background.addColorStop(0, "#111b31");
+        background.addColorStop(1, "#0b1222");
+        ctx.fillStyle = background;
+        ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+        ctx.strokeStyle = "#ff6d8d85";
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.moveTo(0, DROP_LINE + RADIUS);
+        ctx.lineTo(WIDTH, DROP_LINE + RADIUS);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        if (grid) {
+          for (let row = 0; row < MAX_ROWS; row++) {
+            for (let col = 0; col < validCols(row); col++) {
+              if (!grid[row][col]) continue;
+              const center = centerOf(row, col);
+              drawBubble(center.x, center.y, grid[row][col]);
+            }
+          }
+        }
+
+        drawAim();
+        ctx.fillStyle = "#202d49";
+        ctx.beginPath();
+        ctx.arc(SHOOTER_X, SHOOTER_Y, 27, Math.PI, 0);
+        ctx.fill();
+        ctx.strokeStyle = "#65789f";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        if (currentColor) drawBubble(SHOOTER_X, SHOOTER_Y - 17, currentColor, RADIUS);
+        if (projectile) drawBubble(projectile.x, projectile.y, projectile.color);
+        if (settlingBubble) drawBubble(settlingBubble.x, settlingBubble.y, settlingBubble.color);
+
+        for (const ring of rings) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, ring.life / ring.maxLife) * 0.8;
+          ctx.strokeStyle = ring.color;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(ring.x, ring.y, ring.radius, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        for (const particle of particles) {
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, particle.life / particle.maxLife);
+          ctx.fillStyle = particle.color;
+          ctx.shadowColor = particle.color;
+          ctx.shadowBlur = 9;
+          ctx.beginPath();
+          ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        for (const item of floatingTexts) {
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, item.life / item.maxLife);
+          ctx.fillStyle = "#fff4b8";
+          ctx.font = "800 18px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.shadowColor = "#211538";
+          ctx.shadowBlur = 7;
+          ctx.fillText(item.text, item.x, item.y);
+          ctx.restore();
+        }
+      }
+
+      function loop(time = 0) {
+        const delta = lastTime ? Math.min(time - lastTime, 40) : 0;
+        lastTime = time;
+        if (!paused) updateEffects(delta);
+        if (active && !paused) {
+          updateProjectile(delta);
+          updateSettlingBubble(delta);
+          if (rowTimer > 0) {
+            rowTimer -= delta / 1000;
+            if (rowTimer <= 0 && active) addRow();
+          }
+        }
+        draw();
+        if (active || paused || particles.length || rings.length || floatingTexts.length) {
+          animationFrame = requestAnimationFrame(loop);
+        }
+      }
+
+      function pointerPosition(event) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: (event.clientX - rect.left) * WIDTH / rect.width,
+          y: (event.clientY - rect.top) * HEIGHT / rect.height
+        };
+      }
+
+      canvas.addEventListener("pointermove", event => {
+        const point = pointerPosition(event);
+        aimX = point.x;
+        aimY = point.y;
+        if (active && !paused && !projectile && !settlingBubble) aimPreview = traceShot();
+        draw();
+      });
+
+      canvas.addEventListener("pointerdown", event => {
+        if (event.button !== 0) return;
+        const point = pointerPosition(event);
+        aimX = point.x;
+        aimY = point.y;
+        if (active && !paused && !settlingBubble) aimPreview = traceShot();
+        launch();
+      });
+
+      nameForm.addEventListener("submit", event => {
+        event.preventDefault();
+        const chosenName = playerNameInput.value.trim();
+        if (!chosenName || chosenName.length > 16) {
+          playerNameInput.setCustomValidity(
+            chosenName ? "Use a name with no more than 16 characters." : "Enter a name to continue."
+          );
+          playerNameInput.reportValidity();
+          return;
+        }
+        playerNameInput.setCustomValidity("");
+        playerName = chosenName;
+        playerNameDisplay.textContent = playerName;
+        newGame();
+      });
+      playerNameInput.addEventListener("input", () => playerNameInput.setCustomValidity(""));
+
+      startButton.addEventListener("click", newGame);
+      document.querySelector("#restart").addEventListener("click", newGame);
+      changeNameButton.addEventListener("click", showNamePrompt);
+      refreshLeaderboardButton.addEventListener("click", loadLeaderboard);
+      retryScoreButton.addEventListener("click", submitScore);
+      pauseButton.addEventListener("click", () => {
+        if (!active) return;
+        paused = !paused;
+        pauseButton.textContent = paused ? "Resume" : "Pause";
+        if (paused) setOverlay("Paused", "Take a break, then resume when you’re ready.");
+        else {
+          overlay.hidden = true;
+          lastTime = 0;
+          animationFrame = requestAnimationFrame(loop);
+        }
+      });
+
+      document.addEventListener("keydown", event => {
+        if (event.target === playerNameInput) return;
+        const key = event.key.toLowerCase();
+        if (key === " " && active && !paused) {
+          event.preventDefault();
+          launch();
+        } else if (key === "p" && active) {
+          pauseButton.click();
+        } else if (key === "r") {
+          newGame();
+        } else if (key === "enter" && (!active || finished)) {
+          newGame();
+        }
+      });
+
+      bestEl.textContent = best.toLocaleString();
+      currentColor = randomColor();
+      nextColor = randomColor();
+      setPreview();
+      grid = Array.from({ length: MAX_ROWS }, () => Array(COLS).fill(null));
+      draw();
+      loadLeaderboard();
+      showNamePrompt();
+    })();
+  </script>
+</body>
+</html>
