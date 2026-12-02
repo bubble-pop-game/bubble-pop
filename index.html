@@ -179,6 +179,16 @@
 
     .leaderboard-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .leaderboard-heading .panel-title { margin-bottom: 0; }
+    .leaderboard-prize {
+      margin: 9px 0 0;
+      padding: 8px 10px;
+      border: 1px solid #78653b;
+      border-radius: 9px;
+      color: #ffe29a;
+      background: #30291d;
+      font-size: .78rem;
+      font-weight: 800;
+    }
     .leaderboard-list { display: grid; gap: 7px; margin: 12px 0 0; padding: 0; list-style: none; }
     .leaderboard-list li {
       display: grid;
@@ -367,6 +377,7 @@
             <h2 class="panel-title">Global leaderboard</h2>
             <button class="small-button" id="refresh-leaderboard" type="button">Refresh</button>
           </div>
+          <p class="leaderboard-prize">Hadiah: peringkat #1 dapat Vano!</p>
           <ol class="leaderboard-list" id="leaderboard-list"></ol>
           <p class="leaderboard-status" id="leaderboard-status" role="status" aria-live="polite"></p>
           <button class="button" id="retry-score" type="button" hidden>Retry score upload</button>
