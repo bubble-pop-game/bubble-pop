@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10172a">
+  <title>Bubble Pop Admin</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0a1020;
+      color: #f3f6ff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      padding: 20px;
+      background: radial-gradient(ellipse at 50% 0%, #24335c 0, transparent 52%), #0a1020;
+    }
+
+    button, input { font: inherit; }
+
+    main {
+      width: min(100%, 900px);
+      margin: 0 auto;
+      padding: clamp(18px, 4vw, 32px);
+      border: 1px solid #34415f;
+      border-radius: 20px;
+      background: linear-gradient(145deg, #17223b, #10172a 70%);
+      box-shadow: 0 26px 90px #0008;
+    }
+
+    header, .toolbar, .score-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    h1 { margin: 0; font-size: clamp(1.6rem, 5vw, 2.2rem); }
+    h2 { margin: 24px 0 12px; font-size: 1.15rem; }
+    p { color: #b6c2d8; line-height: 1.5; }
+    label { display: grid; gap: 7px; color: #dce5f6; font-weight: 700; }
+
+    input {
+      min-height: 44px;
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid #53688d;
+      border-radius: 9px;
+      color: #f3f6ff;
+      background: #0c1425;
+    }
+
+    button, .button {
+      display: inline-flex;
+      min-height: 44px;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 13px;
+      border: 1px solid #53688d;
+      border-radius: 9px;
+      color: #f3f6ff;
+      background: #202d49;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    button:hover, .button:hover { border-color: #b9a2ff; background: #29395b; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    button:focus-visible, input:focus-visible, a:focus-visible {
+      outline: 3px solid #c0aaff;
+      outline-offset: 3px;
+    }
+
+    #status { min-height: 1.5em; margin: 18px 0; }
+    #login-form { display: grid; max-width: 430px; gap: 14px; }
+    #admin-panel[hidden], #login-section[hidden] { display: none; }
+    .toolbar { justify-content: flex-start; margin: 18px 0; }
+    .toolbar input { max-width: 320px; }
+    .table-wrap { overflow-x: auto; border: 1px solid #34415f; border-radius: 10px; }
+
+    table { width: 100%; min-width: 620px; border-collapse: collapse; }
+    th, td { padding: 11px 12px; border-bottom: 1px solid #34415f; text-align: left; }
+    th { color: #a4b2cc; font-size: .75rem; text-transform: uppercase; }
+    tr:last-child td { border-bottom: 0; }
+    td input { width: 130px; }
+    .score-actions { justify-content: flex-start; }
+
+    @media (max-width: 520px) {
+      body { padding: 10px; }
+      main { padding: 17px; }
+      header { align-items: flex-start; flex-direction: column; }
+      .toolbar { align-items: stretch; flex-wrap: wrap; }
+      .toolbar input { max-width: none; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>Bubble Pop Admin</h1>
+        <p>Manage individual leaderboard submissions. Only an authorized account can edit scores.</p>
+      </div>
+      <a class="button" href="./">Back to game</a>
+    </header>
+
+    <p id="status" role="status" aria-live="polite">Checking admin access…</p>
+
+    <section id="login-section" hidden>
+      <h2>Admin sign-in</h2>
+      <form id="login-form">
+        <label for="admin-email">Admin email
+          <input id="admin-email" type="email" autocomplete="email" required>
+        </label>
+        <button id="send-link" type="submit">Send sign-in link</button>
+      </form>
+    </section>
+
+    <section id="admin-panel" hidden>
+      <div class="score-actions">
+        <p>Signed in as <strong id="admin-identity"></strong></p>
+        <button id="sign-out" type="button">Sign out</button>
+      </div>
+      <h2>Leaderboard scores</h2>
+      <form class="toolbar" id="search-form">
+        <input id="player-filter" type="search" placeholder="Filter by player name" aria-label="Filter by player name">
+        <button type="submit">Search</button>
+        <button id="clear-search" type="button">Clear</button>
+        <button id="refresh-scores" type="button">Refresh</button>
+      </form>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Player</th><th>Submitted</th><th>Score</th><th>Action</th></tr>
+          </thead>
+          <tbody id="score-rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="./config.js?v=2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    (() => {
+      "use strict";
+
+      const status = document.querySelector("#status");
+      const loginSection = document.querySelector("#login-section");
+      const loginForm = document.querySelector("#login-form");
+      const emailInput = document.querySelector("#admin-email");
+      const sendLinkButton = document.querySelector("#send-link");
+      const adminPanel = document.querySelector("#admin-panel");
+      const adminIdentity = document.querySelector("#admin-identity");
+      const signOutButton = document.querySelector("#sign-out");
+      const searchForm = document.querySelector("#search-form");
+      const playerFilter = document.querySelector("#player-filter");
+      const clearSearchButton = document.querySelector("#clear-search");
+      const refreshButton = document.querySelector("#refresh-scores");
+      const scoreRows = document.querySelector("#score-rows");
+      const config = window.BUBBLE_POP_CONFIG || {};
+      const tableName = "bubble_scores";
+      let client = null;
+
+      function showStatus(message) {
+        status.textContent = message;
+      }
+
+      function createScoreRow(row) {
+        const tableRow = document.createElement("tr");
+        const playerCell = document.createElement("td");
+        const submittedCell = document.createElement("td");
+        const scoreCell = document.createElement("td");
+        const actionCell = document.createElement("td");
+        const scoreInput = document.createElement("input");
+        const saveButton = document.createElement("button");
+        const submittedDate = new Date(row.created_at);
+
+        playerCell.textContent = String(row.player_name);
+        submittedCell.textContent = Number.isNaN(submittedDate.getTime())
+          ? "Unknown"
+          : submittedDate.toLocaleString();
+        scoreInput.type = "number";
+        scoreInput.min = "0";
+        scoreInput.max = "10000000";
+        scoreInput.step = "1";
+        scoreInput.value = String(row.score);
+        scoreInput.setAttribute("aria-label", `Score for ${row.player_name}`);
+        saveButton.type = "button";
+        saveButton.textContent = "Save";
+        saveButton.addEventListener("click", async () => {
+          const updatedScore = Number(scoreInput.value);
+          if (!Number.isSafeInteger(updatedScore) || updatedScore < 0 || updatedScore > 10000000) {
+            showStatus("Enter a whole-number score from 0 to 10,000,000.");
+            return;
+          }
+
+          saveButton.disabled = true;
+          try {
+            const { data, error } = await client
+              .from(tableName)
+              .update({ score: updatedScore })
+              .eq("id", row.id)
+              .select("id");
+            if (error) throw error;
+            if (!data || data.length !== 1) throw new Error("No score was changed; the record may no longer exist.");
+            await loadScores();
+            showStatus(`Updated ${row.player_name}'s score.`);
+          } catch (error) {
+            showStatus(`Couldn't update score: ${error.message}`);
+          } finally {
+            saveButton.disabled = false;
+          }
+        });
+
+        scoreCell.append(scoreInput);
+        actionCell.append(saveButton);
+        tableRow.append(playerCell, submittedCell, scoreCell, actionCell);
+        return tableRow;
+      }
+
+      async function loadScores() {
+        scoreRows.replaceChildren();
+        showStatus("Loading scores…");
+        let query = client
+          .from(tableName)
+          .select("id,player_name,score,created_at")
+          .order("score", { ascending: false })
+          .order("created_at", { ascending: true })
+          .limit(100);
+        const playerName = playerFilter.value.trim();
+        if (playerName) query = query.ilike("player_name", `%${playerName}%`);
+        const { data, error } = await query;
+        if (error) throw error;
+        data.forEach(row => scoreRows.append(createScoreRow(row)));
+        showStatus(data.length ? `Showing ${data.length} score records.` : "No matching scores.");
+      }
+
+      async function verifyAdmin() {
+        const { data: sessionData, error: sessionError } = await client.auth.getSession();
+        if (sessionError) throw sessionError;
+        const session = sessionData.session;
+        if (!session) {
+          loginSection.hidden = false;
+          adminPanel.hidden = true;
+          showStatus("Sign in with the authorized admin email.");
+          return;
+        }
+
+        const { data: isAdmin, error: adminError } = await client.rpc("is_bubble_admin");
+        if (adminError) throw adminError;
+        if (isAdmin !== true) {
+          const { error: signOutError } = await client.auth.signOut();
+          if (signOutError) throw signOutError;
+          loginSection.hidden = false;
+          adminPanel.hidden = true;
+          showStatus("This account is not authorized to manage scores.");
+          return;
+        }
+
+        loginSection.hidden = true;
+        adminPanel.hidden = false;
+        adminIdentity.textContent = session.user.email || "Authorized admin";
+        await loadScores();
+      }
+
+      loginForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        if (!client) return;
+        sendLinkButton.disabled = true;
+        showStatus("Sending sign-in link…");
+        try {
+          const { error } = await client.auth.signInWithOtp({
+            email: emailInput.value.trim(),
+            options: {
+              emailRedirectTo: new URL("admin.html", window.location.href).href
+            }
+          });
+          if (error) throw error;
+          showStatus("Sign-in link sent. Open it in this browser to continue.");
+        } catch (error) {
+          showStatus(`Couldn't send sign-in link: ${error.message}`);
+        } finally {
+          sendLinkButton.disabled = false;
+        }
+      });
+
+      searchForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        try {
+          await loadScores();
+        } catch (error) {
+          showStatus(`Couldn't load scores: ${error.message}`);
+        }
+      });
+
+      clearSearchButton.addEventListener("click", async () => {
+        playerFilter.value = "";
+        try {
+          await loadScores();
+        } catch (error) {
+          showStatus(`Couldn't load scores: ${error.message}`);
+        }
+      });
+
+      refreshButton.addEventListener("click", async () => {
+        try {
+          await loadScores();
+        } catch (error) {
+          showStatus(`Couldn't load scores: ${error.message}`);
+        }
+      });
+
+      signOutButton.addEventListener("click", async () => {
+        signOutButton.disabled = true;
+        try {
+          const { error } = await client.auth.signOut();
+          if (error) throw error;
+          adminPanel.hidden = true;
+          loginSection.hidden = false;
+          scoreRows.replaceChildren();
+          showStatus("Signed out.");
+        } catch (error) {
+          showStatus(`Couldn't sign out: ${error.message}`);
+        } finally {
+          signOutButton.disabled = false;
+        }
+      });
+
+      if (!config.supabaseUrl || !config.supabaseAnonKey) {
+        showStatus("Supabase is not configured. Check config.js.");
+      } else if (!window.supabase || typeof window.supabase.createClient !== "function") {
+        showStatus("The authentication library did not load. Check your connection and refresh.");
+      } else {
+        client = window.supabase.createClient(config.supabaseUrl, config.supabaseAnonKey);
+        verifyAdmin().catch(error => {
+          showStatus(`Couldn't verify admin access: ${error.message}`);
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

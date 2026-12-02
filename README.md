@@ -1,8 +1,10 @@
 # Bubble Pop
 
-Bubble Pop is a static browser game with responsive touch controls for mobile. The global leaderboard uses Supabase; the game can still be played without it, but scores will not be shared.
+Bubble Pop is a static browser game with responsive touch controls for mobile and optional original arcade music synthesized in the browser. The global leaderboard uses Supabase; the game can still be played without it, but scores will not be shared.
 
 After every shot, a full row of bubbles drops in from the top. The game ends only when there is no room for another row or no legal place to land a shot. Use **Submit current score** to post your run to the leaderboard.
+
+Toggle **Music: Off** to play the original synthesized loop. It uses the browser's Web Audio API and does not load an external music track.
 
 ## Set up the global leaderboard
 
@@ -14,6 +16,18 @@ After every shot, a full row of bubbles drops in from the top. The game ends onl
 4. Open `index.html` from a local web server or deploy it to GitHub Pages. Refresh the game to load the leaderboard.
 
 Names and scores are public. This is a casual leaderboard, not a cheat-proof competition: anyone with the public app configuration can submit a fabricated score. The database policy restricts field lengths and score range, but does not verify gameplay.
+
+## Admin score panel
+
+The private admin panel is available at `/admin.html`. It uses a Supabase email sign-in link and database-side row-level security; knowing the URL alone does not grant access. Run `supabase-schema.sql`, add the deployed admin URL to Supabase Auth's allowed redirect URLs, then add the admin email privately in the SQL Editor:
+
+```sql
+insert into private.bubble_admin_emails (email)
+values (lower('YOUR_ADMIN_EMAIL'))
+on conflict (email) do nothing;
+```
+
+Do not put the admin email in public site code. The panel edits individual submitted score records.
 
 ## Publish with GitHub Pages
 

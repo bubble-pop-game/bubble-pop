@@ -266,6 +266,18 @@
 
     .controls p { margin: 0; }
 
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
     kbd {
       display: inline-block;
       min-width: 22px;
@@ -389,7 +401,9 @@
           <button class="button primary" id="start" type="button">Start game</button>
           <button class="button" id="pause" type="button" disabled>Pause</button>
           <button class="button" id="restart" type="button">Restart</button>
+          <button class="button" id="music-toggle" type="button" aria-pressed="false">Music: Off</button>
         </div>
+        <p class="visually-hidden" id="music-status" role="status" aria-live="polite"></p>
 
         <section class="panel controls" aria-label="Controls">
           <p>
@@ -452,6 +466,8 @@
       const nextPreview = document.querySelector("#next-preview");
       const startButton = document.querySelector("#start");
       const pauseButton = document.querySelector("#pause");
+      const musicToggleButton = document.querySelector("#music-toggle");
+      const musicStatus = document.querySelector("#music-status");
       const SCORE_TABLE = "bubble_scores";
 
       let grid;
@@ -475,6 +491,10 @@
       let rings = [];
       let floatingTexts = [];
       let scoreSubmittedForGame = false;
+      let musicContext = null;
+      let musicGain = null;
+      let musicTimer = null;
+      let musicStep = 0;
 
       function loadBest() {
         try {
@@ -489,6 +509,84 @@
           localStorage.setItem("bubblePopBest", String(best));
         } catch {
           // Browser storage can be unavailable for local files.
+        }
+      }
+
+      function playMusicTone(frequency, startAt, duration, waveform, volume) {
+        const oscillator = musicContext.createOscillator();
+        const envelope = musicContext.createGain();
+        oscillator.type = waveform;
+        oscillator.frequency.setValueAtTime(frequency, startAt);
+        envelope.gain.setValueAtTime(0.0001, startAt);
+        envelope.gain.exponentialRampToValueAtTime(volume, startAt + 0.02);
+        envelope.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
+        oscillator.connect(envelope);
+        envelope.connect(musicGain);
+        oscillator.start(startAt);
+        oscillator.stop(startAt + duration + 0.02);
+      }
+
+      function playMusicStep() {
+        const melody = [392, 440, 523.25, 659.25, 783.99, 659.25, 523.25, 440, 392, 523.25, 659.25, 880, 783.99, 659.25, 523.25, 440];
+        const bass = [98, 130.81, 146.83, 110];
+        const startAt = musicContext.currentTime + 0.02;
+        playMusicTone(melody[musicStep], startAt, 0.17, "triangle", 0.16);
+        if (musicStep % 4 === 0) {
+          playMusicTone(bass[Math.floor(musicStep / 4)], startAt, 0.55, "sine", 0.2);
+        }
+        musicStep = (musicStep + 1) % melody.length;
+      }
+
+      async function toggleMusic() {
+        if (musicTimer !== null) {
+          window.clearInterval(musicTimer);
+          musicTimer = null;
+          musicToggleButton.textContent = "Music: Off";
+          musicToggleButton.setAttribute("aria-pressed", "false");
+          musicStatus.textContent = "Music off.";
+          const context = musicContext;
+          musicContext = null;
+          musicGain = null;
+          try {
+            await context.close();
+          } catch (error) {
+            musicStatus.textContent = `Music stopped, but audio cleanup failed: ${error.message}`;
+          }
+          return;
+        }
+
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) {
+          musicToggleButton.disabled = true;
+          musicToggleButton.textContent = "Music unavailable";
+          musicStatus.textContent = "This browser does not support Web Audio.";
+          return;
+        }
+
+        try {
+          musicContext = new AudioContextClass();
+          musicGain = musicContext.createGain();
+          musicGain.gain.setValueAtTime(0.035, musicContext.currentTime);
+          musicGain.connect(musicContext.destination);
+          await musicContext.resume();
+          musicStep = 0;
+          playMusicStep();
+          musicTimer = window.setInterval(playMusicStep, 220);
+          musicToggleButton.textContent = "Music: On";
+          musicToggleButton.setAttribute("aria-pressed", "true");
+          musicStatus.textContent = "Original arcade music on.";
+        } catch (error) {
+          const context = musicContext;
+          musicContext = null;
+          musicGain = null;
+          musicStatus.textContent = `Couldn't start music: ${error.message}`;
+          if (context) {
+            try {
+              await context.close();
+            } catch (closeError) {
+              musicStatus.textContent += ` Audio cleanup failed: ${closeError.message}`;
+            }
+          }
         }
       }
 
@@ -1228,6 +1326,7 @@
       refreshLeaderboardButton.addEventListener("click", loadLeaderboard);
       submitScoreButton.addEventListener("click", submitScore);
       retryScoreButton.addEventListener("click", submitScore);
+      musicToggleButton.addEventListener("click", toggleMusic);
       pauseButton.addEventListener("click", () => {
         if (!active) return;
         paused = !paused;
